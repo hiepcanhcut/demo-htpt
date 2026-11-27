@@ -1,0 +1,4 @@
+# Output and temporary download files
+down_*.bin
+*.part
+__pycache__/
