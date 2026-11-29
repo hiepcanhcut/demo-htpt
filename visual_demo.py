@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-HỆ THỐNG TRỰC QUAN HÓA DEMO P2P BITTORRENT (BÁO CÁO THỰC HÀNH)
-- Thực thi TRỰC TIẾP p2p.py qua TCP Socket và Process thật
-- Lọc sạch toàn bộ mã ANSI escape để không bị lỗi ký tự lạ
-- Cập nhật thời gian thực (Real-time) cho cả Sơ đồ mạng, Piece Map L1, Piece Map L2 và Console Log
+HỆ THỐNG TRỰC QUAN HÓA DEMO P2P BITTORRENT - BẢNG ĐIỀU KHIỂN & GIÁM SÁT KỸ THUẬT
+- Máy chủ đa luồng (ThreadedHTTPServer) chống nghẽn kết nối
+- Cơ chế Polling bất đồng bộ (Non-blocking async fetch) không bao giờ bị đứng hay nghẽn request
+- Lọc sạch 100% mã ANSI escape của terminal
+- Cập nhật thời gian thực (Real-time) liên tục cho Sơ đồ mạng, Piece Map L1, Piece Map L2 và Console Log
 """
 
 import os
@@ -17,6 +18,7 @@ import threading
 import subprocess
 import hashlib
 from http.server import HTTPServer, BaseHTTPRequestHandler
+from socketserver import ThreadingMixIn
 from urllib.parse import urlparse
 
 HERE = os.path.abspath(os.path.dirname(__file__))
@@ -38,6 +40,8 @@ RE_HASHFAIL = re.compile(r'\[(L\d)\]\s+HASH-FAIL\s+Chunk\s+#(\d+)\s+từ\s+(\S+)
 
 # Global Real-Time State
 state_lock = threading.Lock()
+log_counter = 0
+
 state = {
     "current_step": 0,
     "step_title": "Hệ thống sẵn sàng",
@@ -62,10 +66,12 @@ state = {
 procs = {}
 
 def add_log(tag, msg, level="info"):
+    global log_counter
     with state_lock:
+        log_counter += 1
         t_str = time.strftime("%H:%M:%S")
-        state["logs"].append({"time": t_str, "tag": tag, "msg": msg, "level": level})
-        if len(state["logs"]) > 300:
+        state["logs"].append({"id": log_counter, "time": t_str, "tag": tag, "msg": msg, "level": level})
+        if len(state["logs"]) > 400:
             state["logs"].pop(0)
 
 def proc_reader(name, p):
@@ -78,7 +84,6 @@ def proc_reader(name, p):
         clean = strip_ansi(raw_line_s).strip()
         
         # 2. Extract timestamp and message content
-        # Format in p2p.py: "18:34:36.285 [L1] CHUNK ... msg"
         # Match CHUNK
         m_c = RE_CHUNK.search(clean)
         if m_c:
@@ -861,19 +866,28 @@ HTML_PAGE = """<!DOCTYPE html>
   }
   requestAnimationFrame(renderTopology);
 
-  // Polling every 150ms
-  function fetchState() {
-    fetch('/api/state')
-      .then(res => res.json())
-      .then(data => {
+  // Non-blocking Sequential Polling Loop
+  let isPolling = false;
+  async function pollState() {
+    if (isPolling) return;
+    isPolling = true;
+    try {
+      const res = await fetch('/api/state', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
         latestState = data;
         updateUI(data);
-      })
-      .catch(e => console.error(e));
+      }
+    } catch (e) {
+      console.error('Fetch error:', e);
+    } finally {
+      isPolling = false;
+      setTimeout(pollState, 150);
+    }
   }
-  setInterval(fetchState, 150);
+  pollState();
 
-  let lastLogCount = 0;
+  let lastRenderedLogId = 0;
   function updateUI(data) {
     document.getElementById('badgeStatus').innerText = data.is_busy ? "ĐANG THỰC THI..." : "HỆ THỐNG SẴN SÀNG";
     document.getElementById('stepTitle').innerText = data.step_title || "";
@@ -943,18 +957,26 @@ HTML_PAGE = """<!DOCTYPE html>
       vb.style.display = 'none';
     }
 
-    // Logs
+    // Incremental Real-time Logs Render
     const tBox = document.getElementById('terminalBox');
-    if (data.logs && data.logs.length !== lastLogCount) {
-      lastLogCount = data.logs.length;
-      tBox.innerHTML = '';
-      data.logs.forEach(l => {
-        const div = document.createElement('div');
-        div.className = 'log-line';
-        div.innerHTML = `<span class="log-time">[${l.time}]</span> <span class="log-tag ${l.tag}">[${l.tag}]</span> <span class="log-msg ${l.level}">${l.msg}</span>`;
-        tBox.appendChild(div);
-      });
-      tBox.scrollTop = tBox.scrollHeight;
+    if (data.logs && data.logs.length > 0) {
+      const latestLog = data.logs[data.logs.length - 1];
+      if (latestLog.id !== lastRenderedLogId) {
+        // If state reset happened
+        if (latestLog.id < lastRenderedLogId) {
+          tBox.innerHTML = '';
+          lastRenderedLogId = 0;
+        }
+        const newLogs = data.logs.filter(l => l.id > lastRenderedLogId);
+        newLogs.forEach(l => {
+          const div = document.createElement('div');
+          div.className = 'log-line';
+          div.innerHTML = `<span class="log-time">[${l.time}]</span> <span class="log-tag ${l.tag}">[${l.tag}]</span> <span class="log-msg ${l.level}">${l.msg}</span>`;
+          tBox.appendChild(div);
+          lastRenderedLogId = l.id;
+        });
+        tBox.scrollTop = tBox.scrollHeight;
+      }
     }
   }
 
@@ -976,18 +998,22 @@ class RequestHandler(BaseHTTPRequestHandler):
         if url.path in ("/", "/index.html"):
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Connection", "close")
             self.end_headers()
             self.wfile.write(HTML_PAGE.encode("utf-8"))
         elif url.path == "/api/state":
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Connection", "close")
+            self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
             self.end_headers()
             with state_lock:
                 data = json.dumps(state)
             self.wfile.write(data.encode("utf-8"))
         else:
             self.send_response(404)
+            self.send_header("Connection", "close")
             self.end_headers()
 
     def do_POST(self):
@@ -1019,12 +1045,18 @@ class RequestHandler(BaseHTTPRequestHandler):
 
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
+                self.send_header("Connection", "close")
                 self.end_headers()
                 self.wfile.write(b'{"status":"ok"}')
             except Exception as e:
                 self.send_response(500)
+                self.send_header("Connection", "close")
                 self.end_headers()
                 self.wfile.write(str(e).encode())
+
+class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
 
 def run_server(port=8888):
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -1034,7 +1066,7 @@ def run_server(port=8888):
     except Exception:
         port = 8889
 
-    server = HTTPServer(("127.0.0.1", port), RequestHandler)
+    server = ThreadedHTTPServer(("127.0.0.1", port), RequestHandler)
     url = f"http://127.0.0.1:{port}"
     print(f"\n========================================================")
     print(f"  🚀 BẢNG ĐIỀU KHIỂN & GIÁM SÁT DEMO P2P ĐANG CHẠY TẠI:")
