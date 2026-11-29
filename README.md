@@ -1,8 +1,22 @@
 # DS02 – P2P file sharing mô phỏng BitTorrent
 
-Chỉ cần **Python 3.8+**, không cần cài thư viện. Toàn bộ code nằm trong `p2p.py`.
+Chỉ cần **Python 3.8+**, không cần cài thêm thư viện.
 
-## Tập dượt nhanh (1 cửa sổ, tự chạy cả 7 tình huống)
+## 🚀 Cách chạy Demo trực quan có giao diện đồ họa Web (Khuyên dùng)
+Nhấp đúp chuột vào file:
+```
+chay_demo_truc_quan.bat
+```
+*(Hoặc chạy lệnh: `python visual_demo.py`)*
+
+Trình duyệt sẽ tự động mở tại `http://127.0.0.1:8888` gồm:
+- **Mô hình kiến trúc mạng động:** Hiển thị Tracker và các Seeder/Leecher kèm các gói tin chuyển động thời gian thực.
+- **Bản đồ 96 Chunk Piece-Map:** Phân biệt màu sắc chunk theo nguồn cấp (S1: Xanh lá, S2: Xanh dương, L1->L2: Tím, Lỗi: Đỏ).
+- **Bộ điều khiển 6 bước thực nghiệm:** Cho phép sinh viên chủ động bấm từng bước để giải thích trực tiếp với giảng viên.
+
+---
+
+## Tập dượt nhanh trên Terminal (1 cửa sổ, tự chạy cả 7 tình huống)
 ```
 python p2p.py auto
 ```
