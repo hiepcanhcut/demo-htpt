@@ -28,11 +28,11 @@ import random
 import argparse
 from typing import List, Dict, Set, Optional, Tuple
 
-from common import (
+from src.common import (
     log, C, sha, file_sha256, bf_encode, bf_decode,
     tracker_call, ThreadedServer
 )
-from giai_doan_3_seeder import XuLyYeuCauChunk
+from src.giai_doan_3_seeder import XuLyYeuCauChunk
 
 
 class Leecher:

@@ -18,11 +18,11 @@ import json
 import threading
 import argparse
 import socketserver
-from common import (
+from src.common import (
     HEARTBEAT, ThreadedServer, bf_encode,
     file_sha256, tracker_call, log, COL
 )
-from giai_doan_1_metadata import doc_metadata
+from src.giai_doan_1_metadata import doc_metadata
 
 class NutMangPeer:
     """Đại diện cho phần phục vụ dữ liệu (Server) của một Peer trong mạng."""

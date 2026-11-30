@@ -16,7 +16,7 @@ import json
 import time
 import hashlib
 import argparse
-from common import DEFAULT_CHUNK, sha, file_sha256, mb, COL
+from src.common import DEFAULT_CHUNK, sha, file_sha256, mb, COL
 
 def tao_file_mau(ten_file: str, dung_luong_mb: float = 24.0):
     """
