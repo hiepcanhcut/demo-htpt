@@ -1,95 +1,120 @@
-# DS02 – P2P file sharing mô phỏng BitTorrent
+# DS02 – Hệ thống chia sẻ file P2P mô phỏng BitTorrent
 
-Chỉ cần **Python 3.8+**, không cần cài thêm thư viện.
+Bài tập lớn môn **Hệ thống phân tán** — Nhóm học phần: **E23HTTT03**
 
-## 🚀 Cách chạy Demo trực quan có giao diện đồ họa Web (Khuyên dùng)
-Nhấp đúp chuột vào file:
-```
-chay_demo_truc_quan.bat
-```
-*(Hoặc chạy lệnh: `python visual_demo.py`)*
-
-Trình duyệt sẽ tự động mở tại `http://127.0.0.1:8888` gồm:
-- **Mô hình kiến trúc mạng động:** Hiển thị Tracker và các Seeder/Leecher kèm các gói tin chuyển động thời gian thực.
-- **Bản đồ 96 Chunk Piece-Map:** Phân biệt màu sắc chunk theo nguồn cấp (S1: Xanh lá, S2: Xanh dương, L1->L2: Tím, Lỗi: Đỏ).
-- **Bộ điều khiển 6 bước thực nghiệm:** Cho phép sinh viên chủ động bấm từng bước để giải thích trực tiếp với giảng viên.
+Tệp tin được chia nhỏ thành các chunk có mã băm SHA-256 và được tải **song song từ nhiều peer**. Peer đang tải vẫn **upload** ngay những chunk mình đã có cho peer khác. **Tracker chỉ quản lý metadata và danh sách peer, không bao giờ gửi nội dung file.**
 
 ---
 
-## Tập dượt nhanh trên Terminal (1 cửa sổ, tự chạy cả 7 tình huống)
-```
-python p2p.py auto
-```
-Dùng để kiểm tra trước giờ demo. Khi demo thật cho giảng viên, dùng các cửa sổ riêng như bên dưới.
+## 👥 Thành viên nhóm thực hiện
 
-## Chuẩn bị (làm 1 lần)
-```
-python p2p.py gen-file test.bin --size 24
-python p2p.py make-meta test.bin --tracker 127.0.0.1:9000
-```
-24 MB / 256 KB = 96 chunk. Tải mất khoảng 10 giây (do mỗi chunk gửi có độ trễ 0.2s, chỉnh bằng `--delay`).
+| STT | Họ và Tên | Mã Sinh Viên (MSV) | Lớp Sinh Hoạt | Vai Trò |
+|:---:|:---|:---:|:---:|:---|
+| **1** | **Lê Đăng Hiệp** | **B23DCDT086** | **E23HTTT03** | Trưởng nhóm / Phát triển & Trình diễn |
+| **2** | **Đinh Đức Nghĩa** | **B23DCCE072** | **E23HTTT03** | Thành viên / Phát triển & Kiểm thử |
+| **3** | **Lê Đức Mạnh** | **B23DCCE063** | **E23HTTT03** | Thành viên / Phát triển & Báo cáo |
 
-Mở 5 terminal, đặt tên: **TRACKER, S1, S2, L1, L2**, xếp cạnh nhau.
+---
 
-## Tình huống 1 – Tạo metadata, seeder chia sẻ
-- Đã có `test.meta.json` ở bước chuẩn bị. Mở file để chỉ: tên file, `chunk_size`, `num_chunks`, `chunk_hashes`, `file_hash`, `tracker`.
-```
-TRACKER: python p2p.py tracker --port 9000
-S1:      python p2p.py seed --name S1 --meta test.meta.json --file test.bin --port 9101
-S2:      python p2p.py seed --name S2 --meta test.meta.json --file test.bin --port 9102
-```
-Log tracker: `REGISTER`, `JOIN S1/S2 ... 96/96 chunk`. Log seeder: `READY`.
+## 🎯 Tính năng
 
-## Tình huống 2 – Tải song song từ ≥ 2 peer
-```
-L1: python p2p.py leech --name L1 --meta test.meta.json --out down_L1.bin --port 9201
-```
-Log L1: các dòng `CHUNK #.. từ S1` / `từ S2` xen kẽ, % tăng đều.
+- **Tạo metadata:** file_name, file_size, piece_length, tổng số chunk, SHA-256 từng chunk, SHA-256 cả file, tracker address.
+- **Đăng ký và nhịp tim:** Seeder đăng ký file lên tracker (`announce`). Peer định kỳ báo cáo bitfield chunk đang có.
+- **Tải song song từ nhiều peer:** Leecher mở nhiều luồng tải song song từ $\ge 2$ peer (Seeder S1, Seeder S2, Leecher khác).
+- **Upload trong khi đang tải (Tit-for-Tat / Swarm):** Leecher vừa nhận chunk nào lập tức mở cổng upload phục vụ các peer khác trong mạng.
+- **Kiểm tra hash tức thời & chống dữ liệu hỏng:** Kiểm tra SHA-256 ngay khi nhận chunk; từ chối chunk hỏng và tạm khóa peer gửi dữ liệu sai (`peer_cooldown`).
+- **Phục hồi khi nút rời mạng (Churn Recovery):** Tracker quét và loại bỏ peer chết sau 4 giây; Leecher tự bắt lỗi socket timeout để chuyển sang nguồn khác mà không bị đứt đoạn.
+- **Ghép nối và kiểm tra toàn vẹn:** Tự động ghép nối các chunk theo đúng vị trí offset trên đĩa thành file hoàn chỉnh và so khớp SHA-256 100% với file gốc.
+- **Giao diện Web Dashboard trực quan:** Điều khiển từng bước, trực quan hóa biểu đồ mạng động, trạng thái 96 chunk thời gian thực và nhật ký socket chi tiết.
 
-## Tình huống 3 – Peer tải dở upload cho peer thứ ba
-Khi L1 đạt khoảng 15–30%:
-```
-L2: python p2p.py leech --name L2 --meta test.meta.json --out down_L2.bin --port 9202
-```
-Log L1: `UPLOAD Gửi chunk #.. cho L2 (mình đang có x/96 chunk)` trong khi vẫn đang `CHUNK`. Log L2: có `CHUNK ... từ L1`. Tracker: `UPDATE L1 ...`.
+---
 
-## Tình huống 4 + 5 – Tắt đột ngột nguồn, tự chuyển nguồn
-Khi L1 đạt khoảng 40%: sang cửa sổ **S2** bấm **Ctrl+C**.
-- Log L1: `CHURN MẤT KẾT NỐI với S2 khi đang tải chunk #.. -> trả chunk về hàng đợi`
-- Sau khoảng 4s, tracker: `EXPIRED S2 ... NGỪNG HOẠT ĐỘNG`, L1: `Tracker không còn liệt kê S2`
-- L1 vẫn tải tiếp từ S1 (và L2), không cần khởi động lại.
+## 🏛️ Kiến trúc hệ thống
 
-## Tình huống 6 – Chunk sai hash
-Dùng tên file đích riêng. Tắt hết tiến trình cũ, chạy lại TRACKER, rồi:
+```text
+              TRACKER (TCP: 9000)  -- chỉ quản lý metadata & danh sách peer
+             /         |          \
+      announce      announce     announce / get_peers
+           /           |            \
+      SEEDER S1 <---> SEEDER S2 <---> LEECHER L1 <---> LEECHER L2
+      (Port 9101)    (Port 9102)     (Port 9201)      (Port 9202)
+      (100% chunks)  (100% chunks)   (Vừa tải vừa upload song song)
 ```
-S3 (lỗi):  python p2p.py seed --name S3 --meta test.meta.json --file test.bin --port 9103 --corrupt 5,17
-L3:        python p2p.py leech --name L3 --meta test.meta.json --out down_L3_hashfail.bin --port 9203
-```
-- S3: `INJECT Chunk #005 bị CỐ TÌNH làm sai dữ liệu`
-- L3: `HASH-FAIL Chunk #005 ... SAI HASH -> LOẠI BỎ`, sau đó `WAIT` (chưa có nguồn đúng cho chunk 5, 17).
 
-Bật thêm nguồn sạch:
-```
-S4: python p2p.py seed --name S4 --meta test.meta.json --file test.bin --port 9104
-```
-L3 tải lại chunk 5, 17 từ S4 và hoàn tất.
+---
 
-## Tình huống 7 – Ghép file, so hash tổng
-Khi L1 tải xong, log có `ASSEMBLE` (ghép theo thứ tự chỉ số) và `VERIFY ==> KHỚP`. Dừng các tiến trình đang giữ file (Ctrl+C), rồi đặt hash cạnh nhau:
-```
-python p2p.py verify test.bin down_L1.bin
-```
-Kiểm chứng bên ngoài (Windows): `certutil -hashfile test.bin SHA256` và `certutil -hashfile down_L1.bin SHA256`. Linux/Mac: `sha256sum test.bin down_L1.bin`.
+## 📂 Cấu trúc thư mục
 
-## Giải thích thiết kế (để trả lời giảng viên)
-- **Metadata**: JSON gồm `file_id`, `file_size`, `chunk_size`, `num_chunks`, `chunk_hashes` (SHA-256 từng chunk), `file_hash`, `tracker`.
-- **Tracker**: lưu danh sách peer và bitfield chunk của từng peer. Peer báo cáo (heartbeat) mỗi 1s và sau mỗi chunk xác thực xong. Quá 4s không báo cáo thì bị đánh dấu ngừng hoạt động.
-- **Peer**: mỗi peer vừa là server (trả chunk qua TCP) vừa là client. Leecher chỉ công bố chunk đã qua kiểm tra hash.
-- **Tải song song**: mỗi nguồn có một luồng tải riêng, chunk được chọn ngẫu nhiên nên tải đan xen giữa các nguồn.
-- **Churn**: lỗi kết nối hoặc timeout thì chunk được trả về hàng đợi, nguồn đó nghỉ 5s, các luồng khác tiếp tục.
-- **Toàn vẹn**: mỗi chunk nhận về được băm và so với metadata. Sai thì bỏ, đánh dấu nguồn đó không được dùng cho chunk đó nữa. Cuối cùng ghép theo thứ tự chỉ số và so SHA-256 toàn file.
+```text
+├── chay_demo_truc_quan.bat      # Script 1-click khởi động giao diện Web Dashboard trực quan
+├── visual_demo.py               # Web Server Dashboard điều khiển demo trực quan (Port 8888)
+├── p2p.py                       # Engine mô phỏng P2P cốt lõi (tích hợp đầy đủ các kịch bản)
+│
+├── common.py                    # Thư viện dùng chung (SHA-256, Bitfield encoding, Socket helper)
+├── giai_doan_1_metadata.py      # Giai đoạn 1: Sinh file mẫu 24 MB & tạo test.meta.json
+├── giai_doan_2_tracker.py       # Giai đoạn 2: Tracker server điều phối (Port 9000)
+├── giai_doan_3_seeder.py        # Giai đoạn 3: Nút Seeder chia sẻ nguồn (Ports 9101, 9102)
+├── giai_doan_4_leecher.py       # Giai đoạn 4: Nút Leecher tải và upload song song (Ports 9201, 9202)
+├── giai_doan_5_verify.py        # Giai đoạn 5: Xác minh toán học SHA-256 toàn vẹn tệp
+│
+├── test.bin                     # Tệp thử nghiệm gốc (24 MB)
+├── test.meta.json               # Tệp Metadata chứa danh sách hash của 96 chunks
+├── .gitignore                   # Cấu hình Git bỏ qua file rác và file tạm
+└── README.md                    # Tài liệu hướng dẫn & báo cáo dự án
+```
 
-## Tùy chọn hữu ích
-- `--delay 0.3`: làm chậm hơn nếu cần thêm thời gian thao tác.
-- Demo trên nhiều máy: thêm `--host <IP máy đó>` cho seed/leech và dùng `--tracker <IP tracker>:9000` khi `make-meta`.
-- Mỗi lần demo dùng tên `--out` khác nhau.
+---
+
+## ⚙️ Yêu cầu môi trường
+
+- **Python $\ge$ 3.10** (Khuyến nghị 3.10 – 3.14).
+- Toàn bộ dự án **chỉ sử dụng thư viện chuẩn của Python** (`socket`, `threading`, `hashlib`, `json`, `socketserver`, `http.server`, `os`, `sys`). Không cần cài đặt thêm thư viện ngoài (`requirements.txt`).
+- Hệ điều hành: Windows, macOS hoặc Linux.
+
+---
+
+## 🚀 Hướng dẫn chạy chương trình
+
+### Cách 1: Chạy giao diện Web Dashboard trực quan (Khuyên dùng khi báo cáo)
+
+Nhấp đúp chuột vào file:
+👉 **`chay_demo_truc_quan.bat`**
+
+Hoặc chạy lệnh từ terminal:
+```bash
+python visual_demo.py
+```
+
+Mở trình duyệt truy cập: **`http://127.0.0.1:8888`**
+
+Giao diện trực quan cho phép bấm chạy từng tình huống độc lập:
+1. **Bước 0:** Khởi tạo tệp mẫu 24 MB & Metadata.
+2. **Bước 1:** Khởi động Tracker Server (Port 9000).
+3. **Bước 2:** Bật Seeder S1 (Port 9101) & Seeder S2 (Port 9102).
+4. **Bước 3:** Bật Leecher L1 tải song song từ cả S1 và S2.
+5. **Bước 4:** Bật Leecher L2 (Tải từ cả Seeder lẫn Leecher L1).
+6. **Bước 5:** Mô phỏng Churn (Seeder S1 ngắt kết nối đột ngột, L1 tự phục hồi).
+7. **Bước 6:** Kiểm tra tính toàn vẹn SHA-256 của toàn bộ tệp sau tải.
+
+---
+
+### Cách 2: Chạy thủ công từng module (CLI)
+
+Mở từng cửa sổ dòng lệnh riêng biệt:
+
+```bash
+# 1. Bật Tracker điều phối
+python giai_doan_2_tracker.py --port 9000
+
+# 2. Khởi tạo Seeder S1
+python giai_doan_3_seeder.py --name S1 --port 9101
+
+# 3. Khởi tạo Leecher L1 tải file
+python giai_doan_4_leecher.py --name L1 --port 9201
+
+# 4. Khởi tạo Leecher L2 tham gia mạng (vừa tải từ S1 vừa tải từ L1)
+python giai_doan_4_leecher.py --name L2 --port 9202
+
+# 5. So sánh kiểm tra SHA-256 toàn vẹn
+python giai_doan_5_verify.py test.bin down_L1.bin
+```
