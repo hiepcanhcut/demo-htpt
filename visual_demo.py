@@ -22,7 +22,7 @@ from socketserver import ThreadingMixIn
 from urllib.parse import urlparse
 
 HERE = os.path.abspath(os.path.dirname(__file__))
-P2P_SCRIPT = os.path.join(HERE, "p2p.py")
+P2P_SCRIPT = os.path.join(HERE, "src", "p2p.py") if os.path.exists(os.path.join(HERE, "src", "p2p.py")) else os.path.join(HERE, "p2p.py")
 SRC_FILE = os.path.join(HERE, "test.bin")
 META_FILE = os.path.join(HERE, "test.meta.json")
 
