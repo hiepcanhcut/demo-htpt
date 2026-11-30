@@ -1,6 +1,6 @@
 # DS02 – Hệ thống chia sẻ file P2P mô phỏng BitTorrent
 
-Bài tập lớn môn **Hệ thống phân tán** Nhóm: **01** - Nhóm học phần: **E23HTTT03**
+Bài tập lớn môn **Hệ thống phân tán** - Nhóm: **01** - Nhóm học phần: **E23HTTT03**
 
 Tệp tin được chia nhỏ thành các chunk có mã băm SHA-256 và được tải **song song từ nhiều peer**. Peer đang tải vẫn **upload** ngay những chunk mình đã có cho peer khác. **Tracker chỉ quản lý metadata và danh sách peer, không bao giờ gửi nội dung file.**
 
