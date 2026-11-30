@@ -1,4 +1,4 @@
-﻿# Khởi động giao diện Web Dashboard cho demo DS02
+# Khởi động giao diện Web Dashboard cho demo DS02
 param([int]$Port = 8888)
 
 $root = Split-Path -Parent $PSScriptRoot

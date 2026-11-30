@@ -1,4 +1,4 @@
-﻿# Các kịch bản chèn lỗi khi demo
+# Các kịch bản chèn lỗi khi demo
 param([Parameter(Mandatory = $true)][string]$Scenario)
 
 $root = Split-Path -Parent $PSScriptRoot

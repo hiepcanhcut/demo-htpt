@@ -1,4 +1,4 @@
-﻿# Chạy thử nghiệm các nút P2P trên từng cửa sổ PowerShell độc lập
+# Chạy thử nghiệm các nút P2P trên từng cửa sổ PowerShell độc lập
 param(
     [int]$SizeMB = 24,
     [double]$Delay = 0.0
