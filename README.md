@@ -10,9 +10,9 @@ Tệp tin được chia nhỏ thành các chunk có mã băm SHA-256 và đượ
 
 | STT | Họ và Tên | Mã Sinh Viên (MSV) | Lớp Sinh Hoạt | Vai Trò |
 |:---:|:---|:---:|:---:|:---|
-| **1** | **Lê Đăng Hiệp** | **B23DCDT086** | **E23HTTT03** | Trưởng nhóm / Phát triển & Trình diễn |
-| **2** | **Đinh Đức Nghĩa** | **B23DCCE072** | **E23HTTT03** | Thành viên / Phát triển & Kiểm thử |
-| **3** | **Lê Đức Mạnh** | **B23DCCE063** | **E23HTTT03** | Thành viên / Phát triển & Báo cáo |
+| **1** | **Lê Đăng Hiệp** | **B23DCDT086** | **E23HTTT03** | Trưởng nhóm / Phát triển |
+| **2** | **Đinh Đức Nghĩa** | **B23DCCE072** | **E23HTTT03** | Thành viên / Phát triển |
+| **3** | **Lê Đức Mạnh** | **B23DCCE063** | **E23HTTT03** | Thành viên / Phát triển |
 
 ---
 

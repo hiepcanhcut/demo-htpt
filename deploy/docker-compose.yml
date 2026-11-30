@@ -1,0 +1,13 @@
+version: '3.8'
+
+services:
+  web-demo:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    ports:
+      - "8888:8888"
+    environment:
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ..:/app
